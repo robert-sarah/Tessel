@@ -1,0 +1,758 @@
+Tessel — Description complète de toutes les fonctions
+1. TYPES ET VALEURS
+1.1 Types primitifs
+Type	Description
+i8, i16, i32, i64	Entiers signés
+u8, u16, u32, u64	Entiers non signés
+f16, f32, f64	Flottants
+bool	Booléen
+char	Caractère Unicode
+String	Chaîne UTF-8
+Nat	Entier naturel (dimensions uniquement)
+usize	Taille / index
+()	Type unité (vide)
+1.2 Types composés
+Type	Description
+Tensor<T, [D1, D2, ...]>	Tenseur à dimensions dans le type
+Vec<T>	Vecteur dynamique
+Option<T>	Some(T) ou None
+Result<T, E>	Ok(T) ou Err(E)
+(T1, T2, ...)	Tuple
+[T; N]	Tableau statique
+HashMap<K, V>	Table de hachage
+BTreeMap<K, V>	Arbre équilibré
+HashSet<T>, BTreeSet<T>	Ensembles
+&T / borrow T	Référence empruntée
+owned T	Possession transférée
+mut T	Mutable
+1.3 Qualificatifs d'ownership
+Qualificatif	Signification
+borrow T	Lecture seule, l'appelant garde la valeur
+owned T	Transfert, l'appelant perd la valeur
+mut T	Mutation explicite (rare, effet séparé)
+1.4 Types de fonctions
+Forme	Description
+fn name(...) -> T	Fonction classique
+kernel name(...) -> T	Kernel pur (parallélisable)
+pipeline name : A -> B	Composition vérifiée
+schedule name = Target	Handler de schedule
+1.5 Types d'effets
+Effet	Description
+! {}	Pur (aucun effet)
+! {IO}	Entrées/sorties
+! {Alloc}	Allocation mémoire
+! {Net}	Réseau
+! {FS}	Système de fichiers
+! {Threads}	Parallélisme threads
+! {GPU}	Exécution GPU
+! {Async}	Asynchrone
+! {Random}	Aléatoire
+! {Panic}	Peut paniquer
+! {Timeout}	Deadline
+! {Fail<E>}	Peut échouer avec E
+! {IO, GPU, Alloc}	Union d'effets
+1.6 Effets personnalisés
+tessel
+effect Log {
+    fn log(msg: String) -> ()
+}
+
+effect Retry {
+    fn on_fail(n: u32) -> Result<(), RetryError>
+}
+2. DÉCLARATIONS
+2.1 fn — fonction classique
+tessel
+fn add(x: i32, y: i32) -> i32 {
+    x + y
+}
+
+fn read_file(path: Path) -> Result<String, IoError> ! {IO, Alloc} {
+    ...
+}
+2.2 kernel — calcul pur parallélisable
+tessel
+kernel blur(img: borrow Tensor<u8, [H, W, 3]>) -> owned Tensor<u8, [H, W, 3]>
+where H, W : Nat
+{
+    out[i, j, c] = (img[i-1,j,c] + img[i+1,j,c]
+                  + img[i,j-1,c] + img[i,j+1,c]) / 4
+}
+Pur par défaut (pas d'IO, pas de mutation globale)
+
+Parallélisable automatiquement
+
+Shape-safe (dimensions vérifiées)
+
+2.3 pipeline — composition vérifiée
+tessel
+pipeline edge_detect : Image -> Edges {
+    grayscale |> blur |> sobel
+}
+Shapes vérifiées à chaque étape
+
+Effets synthétisés (union)
+
+Fusion automatique des kernels
+
+2.4 schedule — handler d'exécution
+tessel
+schedule blur = CPU {
+    tile: (32, 32)
+    order: row_major
+    vectorize: 8
+    parallelize: threads
+    boundary: clamp
+}
+
+schedule blur = GPU {
+    tile: (128, 128)
+    order: (block, thread)
+    shared: true
+    target: cuda
+}
+2.5 struct — structure de données
+tessel
+struct Point {
+    x: f32,
+    y: f32,
+}
+
+struct HashMap<K, V> {
+    buckets: Vec<Option<(K, V)>>,
+    size: usize,
+}
+2.6 enum — type somme
+tessel
+enum Shape {
+    Circle(f32),
+    Rectangle(f32, f32),
+    Triangle(f32, f32, f32),
+}
+
+enum Result<T, E> {
+    Ok(T),
+    Err(E),
+}
+2.7 trait — interface
+tessel
+trait Hash {
+    fn hash(&self) -> u64
+}
+
+trait Iterator {
+    type Item
+    fn next(&mut self) -> Option<Self::Item>
+}
+2.8 impl — implémentation
+tessel
+impl Hash for String {
+    fn hash(&self) -> u64 {
+        ...
+    }
+}
+2.9 tile — déclaration de tuile
+tessel
+tile T32 = (32, 32)
+tile T16x8 = (16, 8)
+2.10 import — imports
+tessel
+import "./blur.tes" as blur_mod    // fichier local (.tes obligatoire)
+import std::io                     // module standard
+import my_pkg::filter              // package externe
+2.11 effect — effet personnalisé
+tessel
+effect Log {
+    fn log(msg: String) -> ()
+}
+2.12 let / let mut — liaisons
+tessel
+let x = 42
+let mut counter = 0
+counter += 1
+3. EXPRESSIONS
+3.1 Littéraux
+tessel
+42                    // i32 par défaut
+42u8                  // suffixe de type
+3.14                  // f64 par défaut
+3.14f32               // suffixe
+true, false
+'a', 'é', '\n'
+"hello", "monde"
+()                    // unité
+[1, 2, 3]             // tableau
+(1, "a", true)        // tuple
+3.2 Opérateurs arithmétiques
+text
++  -  *  /  %           // binaires
+-                       // unaire (négation)
+**                      // puissance (f32/f64)
+3.3 Opérateurs de comparaison
+text
+==  !=  <  <=  >  >=
+3.4 Opérateurs logiques
+text
+&&  ||  !
+3.5 Opérateurs de bits
+text
+&  |  ^  ~  <<  >>
+3.6 Opérateurs de composition
+text
+|>                      // pipeline (gauche → droite)
+?                       // propagation d'erreur
+.                       // accès membre
+::                      // accès module
+3.7 Indexation de tenseur
+tessel
+img[i, j, c]              // accès scalaire
+img[i-1, j, c]            // index calculé
+img[bi, bj]               // accès tuile
+out[i, j] = ...           // définition de sortie
+3.8 Appels de fonction
+tessel
+add(1, 2)
+blur(img)
+matmul(A, B)
+3.9 Expressions de contrôle
+tessel
+if cond { ... } else { ... }
+if cond { ... } else if cond2 { ... } else { ... }
+
+match x {
+    Ok(v) => v,
+    Err(e) => 0,
+}
+
+while cond { ... }
+loop { ... break ... }
+for i in 0..N { ... }
+for x in vec { ... }
+3.10 Expressions sum / fold / min / max
+tessel
+sum(x[k] for k in 0..N)
+fold(x[k], acc + x[k] for k in 0..N) init 0
+min(x[k] for k in 0..N)
+max(x[k] for k in 0..N)
+3.11 Expressions tiles
+tessel
+for bi in tiles(M, 32) { ... }    // itère sur les tuiles de taille 32
+3.12 Expressions where
+tessel
+kernel matmul(...) -> ... where M, K, N : Nat { ... }
+3.13 handle — handler d'effet
+tessel
+handle matmul(A, B) with GPU { tile: (128, 128) } in {
+    matmul(A, B)
+}
+
+handle fetch(url) with {
+    Timeout => fn(deadline, resume) {
+        resume(Ok(()))
+    }
+}
+3.14 spawn / scope — concurrence structurée
+tessel
+scope {
+    spawn compute_a()
+    spawn compute_b()
+    spawn compute_c()
+    // join automatique à la fin du scope
+}
+3.15 async / await
+tessel
+async fn fetch(url) -> Response ! {Async, Net} { ... }
+let resp = fetch(url).await
+3.16 comptime — exécution à la compilation
+tessel
+comptime fn generate_table(n: usize) -> [i32; N] { ... }
+let TABLE = comptime generate_table(256)
+3.17 Macros
+tessel
+macro assert(cond) {
+    if !cond { panic("assertion failed: " + stringify(cond)) }
+}
+4. PATTERNS (dans match, let, for)
+tessel
+match x {
+    0 => ...,
+    1..10 => ...,
+    n if n < 0 => ...,
+    _ => ...,
+}
+
+match shape {
+    Circle(r) => ...,
+    Rectangle(w, h) => ...,
+    Triangle(a, b, c) => ...,
+}
+
+match result {
+    Ok(v) => v,
+    Err(IoError::NotFound) => default,
+    Err(e) => return Err(e),
+}
+5. GESTION D'ERREURS — 3 niveaux
+5.1 Niveau 1 — Compilation (refus net)
+Erreur	Code	Exemple
+Shape incompatible	E-SHAPE-001	matmul([3,4], [7,5])
+Type incompatible	E-TYPE-001	x: f32 + "hello"
+Effet manquant	E-EFFECT-001	IO dans kernel pur
+Ownership violé	E-OWN-001	usage après move
+Schedule invalide	E-SCHED-001	GPU sans boundary
+Extension fichier	E-FILE-001	.tessel au lieu de .tes
+Import invalide	E-IMPORT-002	extension sur module
+5.2 Niveau 2 — Runtime récupérable (Result)
+tessel
+fn load(p: Path) -> Result<Image, IoError> ! {IO} {
+    let img = read_image(p)?     // propagation avec ?
+    Ok(img)
+}
+
+match load("photo.png") {
+    Ok(img) => process(img),
+    Err(e) => log_error(e),
+}
+5.3 Niveau 3 — Runtime fatal (panic)
+tessel
+fn checked(xs: Tensor<f32,[N]>, i: usize) -> f32 ! {Panic} {
+    if i >= N { panic("index {i} out of bounds (N = {N})") }
+    xs[i]
+}
+panic déclaré dans le type (! {Panic})
+
+Interdit dans un kernel pur
+
+Race-safe : un panic dans une tuile ne corrompt pas les autres
+
+6. EFFETS — SYSTÈME COMPLET
+6.1 Déclaration
+tessel
+fn read(p: Path) -> String ! {IO, Alloc} { ... }
+kernel compute(x: f32) -> f32 ! {} { ... }     // pur
+fn random() -> f32 ! {Random} { ... }
+6.2 Inférence
+tessel
+fn wrapper() ! {IO} {
+    read("file.txt")     // IO inféré
+}
+6.3 Propagation
+tessel
+fn higher() ! {IO} {
+    wrapper()            // propage IO
+}
+6.4 Polymorphisme d'effets
+tessel
+fn map<A, B, E>(xs: Vec<A>, f: fn(A) -> B ! E) -> Vec<B> ! E {
+    ...
+}
+6.5 Handlers d'effets
+tessel
+handle read("file.txt") with {
+    IO => fn(op, resume) {
+        // implémentation custom de IO
+        resume(Ok("mock content"))
+    }
+}
+6.6 Effets d'erreur
+tessel
+fn risky() -> i32 ! {Fail<IoError>} {
+    fail(IoError::NotFound)
+}
+
+handle risky() with {
+    Fail => fn(err, resume) {
+        resume(0)  // fallback
+    }
+}
+6.7 Effets de schedule
+tessel
+handle matmul(A, B) with CPU { tile: (32, 32) } in { matmul(A, B) }
+handle matmul(A, B) with GPU { tile: (128, 128) } in { matmul(A, B) }
+7. OWNERSHIP
+7.1 Règles de base
+tessel
+fn consume(data: owned Tensor<f32, [N]>) -> f32 {
+    sum(data[k] for k in 0..N)
+    // data consommé : l'appelant ne peut plus l'utiliser
+}
+
+fn inspect(data: borrow Tensor<f32, [N]>) -> f32 {
+    data[0]
+    // data emprunté : l'appelant le garde
+}
+
+fn modify(data: mut Tensor<f32, [N]>) ! {Mut} {
+    data[0] = 42.0
+}
+7.2 Transfert
+tessel
+let t = make_tensor()
+consume(t)                // t est transféré
+let x = t[0]              // ❌ E-OWN-001 : use after move
+7.3 Emprunt
+tessel
+let t = make_tensor()
+inspect(t)                // emprunt
+inspect(t)                // ✅ peut être réutilisé
+let x = t[0]              // ✅ toujours valide
+7.4 Scope = durée de vie
+tessel
+{
+    let t = make_tensor()
+    // t vit jusqu'à la fin du scope
+}
+// t libéré ici
+7.5 Pas de lifetimes explicites
+Aucune syntaxe 'a, &'a, etc. Le scope détermine la durée de vie. C'est le choix de simplicité de Tessel.
+
+8. PARALLÉLISME ET SCHEDULES
+8.1 Kernels purs = parallélisables
+tessel
+kernel add(a: Tensor<f32, [N]>, b: Tensor<f32, [N]>) -> Tensor<f32, [N]> {
+    out[i] = a[i] + b[i]
+}
+// Compilé en SIMD + threads automatiquement
+8.2 Schedules CPU
+tessel
+schedule add = CPU {
+    tile: (256,)
+    vectorize: 8
+    parallelize: threads
+    order: row_major
+}
+8.3 Schedules GPU
+tessel
+schedule add = GPU {
+    tile: (128, 128)
+    shared: true
+    order: (block, thread)
+    target: cuda
+}
+8.4 Fields de schedule
+Field	Valeurs	Description
+tile	(N, M, ...)	Taille des tuiles
+vectorize	N	Largeur SIMD
+parallelize	threads | auto | none	Parallélisation
+order	row_major | column_major | hilbert | morton	Ordre d'itération
+boundary	clamp | zero_pad | wrap | reflect	Politique de bordure
+shared	true | false	Mémoire partagée GPU
+target	CPU | cuda | vulkan | wasm | metal	Cible
+8.5 Concurrence structurée
+tessel
+scope {
+    spawn compute_a()     // tâche parallèle
+    spawn compute_b()
+    spawn compute_c()
+    // join automatique à la fin du scope
+}
+8.6 Channels (plus tard)
+tessel
+let (tx, rx) = channel::<i32>()
+spawn producer(tx)
+let msg = rx.recv()
+9. PIPELINES
+9.1 Déclaration
+tessel
+pipeline edge_detect : Image -> Edges {
+    grayscale |> blur |> sobel
+}
+9.2 Composition vérifiée
+Shapes : sortie de A = entrée de B
+
+Effets : union synthétisée
+
+Fusion : pas de buffers intermédiaires inutiles
+
+9.3 Schedule par étape
+tessel
+handle edge_detect with {
+    grayscale => CPU { tile: (256, 256) }
+    blur      => GPU { tile: (32, 32) }
+    sobel     => CPU { tile: (64, 64) }
+} in { edge_detect(img) }
+9.4 Réutilisation
+tessel
+pipeline process = blur |> sharpen
+pipeline process2 = process |> edge_detect
+10. MODULES ET IMPORTS
+10.1 Imports locaux
+tessel
+import "./blur.tes" as blur_mod
+import "../utils/math.tes" as math
+10.2 Imports de packages
+tessel
+import std::io
+import std::fs
+import std::net
+import std::tensor
+import my_pkg::filter
+10.3 Imports sélectifs
+tessel
+import std::io::{read_file, write_file}
+import my_pkg::*           // tout importer
+10.4 Définition de module
+tessel
+// Dans blur.tes
+pub kernel blur(...) { ... }
+pub fn helper(...) { ... }
+fn private_helper(...) { ... }    // non exporté
+11. STDLIB
+11.1 std::io
+tessel
+io::read_file(path) -> Result<String, IoError>
+io::write_file(path, content) -> Result<(), IoError>
+io::read_image(path) -> Result<Image, IoError>
+io::write_image(path, img) -> Result<(), IoError>
+io::print(msg) ! {IO}
+io::println(msg) ! {IO}
+io::stdin() -> impl Read
+io::stdout() -> impl Write
+11.2 std::fs
+tessel
+fs::open(path) -> Result<File, IoError>
+fs::read_dir(path) -> Result<Vec<DirEntry>, IoError>
+fs::metadata(path) -> Result<Metadata, IoError>
+fs::remove(path) -> Result<(), IoError>
+fs::rename(from, to) -> Result<(), IoError>
+11.3 std::net
+tessel
+net::TcpListener::bind(addr) -> Result<TcpListener, NetError>
+net::TcpStream::connect(addr) -> Result<TcpStream, NetError>
+net::HttpServer::bind(addr) -> Result<HttpServer, NetError>
+11.4 std::collections
+tessel
+Vec<T>                    // vecteur dynamique
+HashMap<K, V>             // table de hachage
+BTreeMap<K, V>            // arbre équilibré
+HashSet<T>, BTreeSet<T>   // ensembles
+VecDeque<T>               // file double
+11.5 std::tensor
+tessel
+tensor::zeros<T>([N, M]) -> Tensor<T, [N, M]>
+tensor::ones<T>([N, M]) -> Tensor<T, [N, M]>
+tensor::randn([N, M]) -> Tensor<f32, [N, M]>
+tensor::from_slice(&[T]) -> Tensor<T, [N]>
+tensor::reshape(t, [N, M]) -> Tensor<T, [N, M]>
+11.6 std::thread
+tessel
+thread::spawn(f) -> JoinHandle<T>
+thread::sleep(duration) ! {IO}
+thread::current_id() -> ThreadId
+11.7 std::sync
+tessel
+sync::Mutex<T>
+sync::RwLock<T>
+sync::Atomic<T>
+sync::Channel<T>
+sync::Barrier
+11.8 std::time
+tessel
+time::now() -> Instant
+time::Duration::from_secs(n)
+time::Duration::from_millis(n)
+11.9 std::math
+tessel
+math::sqrt(x), math::abs(x), math::pow(x, n)
+math::sin(x), math::cos(x), math::tan(x)
+math::exp(x), math::log(x)
+math::pi(), math::e()
+11.10 std::string
+tessel
+String::new(), String::from("...")
+s.len(), s.is_empty(), s.split(sep), s.trim()
+s.to_uppercase(), s.to_lowercase()
+s.parse::<i32>()
+11.11 std::path
+tessel
+Path::new("...")
+p.exists(), p.extension(), p.file_name(), p.parent()
+11.12 std::process
+tessel
+process::Command::new("ls").args(["-la"]).spawn()
+process::exit(code)
+process::env::var("HOME")
+process::args() -> Vec<String>
+12. CIBLES DE COMPILATION
+12.1 CPU
+bash
+tesselc build prog.tes --target=cpu
+# → binaire natif (x86_64, aarch64, etc.)
+12.2 GPU
+bash
+tesselc build prog.tes --target=cuda    # → kernel CUDA
+tesselc build prog.tes --target=vulkan  # → SPIR-V
+tesselc build prog.tes --target=metal   # → Metal (Apple)
+12.3 WASM
+bash
+tesselc build prog.tes --target=wasm
+# → module .wasm
+12.4 Cross-compilation
+bash
+tesselc build prog.tes --target=aarch64-unknown-linux-gnu
+tesselc build prog.tes --target=x86_64-pc-windows-msvc
+13. OUTILS DE DÉVELOPPEMENT
+13.1 tesselc — compilateur
+bash
+tesselc build file.tes -o out
+tesselc check file.tes              # frontend seulement
+tesselc run file.tes                # compile + exécute
+tesselc bench file.tes              # benchmarks
+tesselc schedule file.tes --target=gpu
+tesselc ir file.tes                 # affiche le .tir
+tesselc fmt file.tes                # formateur
+tesselc doc                         # génère la doc
+tesselc test                        # lance les tests
+13.2 tpm — package manager
+bash
+tpm init                            # crée Tessel.toml
+tpm add my_pkg                      # ajoute une dépendance
+tpm remove my_pkg
+tpm update
+tpm publish
+tpm search blur
+13.3 tessel-lsp — Language Server
+Autocomplétion
+
+Go-to-definition
+
+Rename
+
+Hover types/shapes/effects
+
+Diagnostics en temps réel
+
+13.4 tessel-repl
+bash
+$ tessel-repl
+> let x = 42
+x: i32 = 42
+> matmul(A, B)
+error[E-SHAPE-001]: incompatible shapes
+> :type matmul
+matmul : (Tensor<f32, [M,K]>, Tensor<f32, [K,N]>) -> Tensor<f32, [M,N]> ! {}
+13.5 tessel-fmt — formateur
+bash
+tessel-fmt file.tes                 # formate
+tessel-fmt --check file.tes         # vérifie
+14. MACROS ET MÉTAPROGRAMMATION
+14.1 macro — macros hygiéniques
+tessel
+macro assert(cond) {
+    if !cond { panic("assertion failed: " + stringify(cond)) }
+}
+
+macro min(a, b) {
+    if a < b { a } else { b }
+}
+14.2 comptime — exécution à la compilation
+tessel
+comptime fn fib(n: usize) -> usize {
+    if n < 2 { n } else { fib(n-1) + fib(n-2) }
+}
+
+const FIB_20: usize = comptime fib(20)
+14.3 stringify — conversion en string
+tessel
+stringify(expr) -> String          // "expr" littéral
+14.4 Attributs
+tessel
+#[inline]
+fn small() { ... }
+
+#[deprecated("use new_fn instead")]
+fn old_fn() { ... }
+
+#[test]
+fn test_add() { assert(add(1,2) == 3) }
+15. TESTS INTÉGRÉS
+15.1 Tests unitaires
+tessel
+#[test]
+fn test_add() {
+    assert(add(1, 2) == 3)
+    assert(add(-1, 1) == 0)
+}
+
+#[test]
+#[should_panic]
+fn test_panic() {
+    panic("expected")
+}
+15.2 Assertions
+tessel
+assert(cond)
+assert_eq(a, b)
+assert_ne(a, b)
+15.3 Benchmarks
+tessel
+#[bench]
+fn bench_matmul(b: &mut Bencher) {
+    let a = randn([1024, 1024])
+    let b = randn([1024, 1024])
+    b.iter(|| matmul(a, b))
+}
+16. FONCTIONS SPÉCIALES DU LANGAGE
+16.1 main — point d'entrée
+tessel
+fn main() ! {IO, Alloc} {
+    println("Hello, Tessel!")
+}
+16.2 panic — erreur fatale
+tessel
+panic("message") -> !
+16.3 fail — erreur récupérable
+tessel
+fail(error) -> ! {Fail<E>}
+16.4 unreachable — code mort
+tessel
+unreachable() -> !
+16.5 todo — à implémenter
+tessel
+todo() -> !                 // panique "not yet implemented"
+16.6 unsafe — code non vérifié (limité)
+tessel
+unsafe {
+    // opérations bas niveau (pointeurs, FFI)
+}
+16.7 as — conversion de type
+tessel
+x as u8
+x as f32
+ptr as usize
+16.8 where — contraintes
+tessel
+fn foo<T>(x: T) -> T where T: Hash + Eq { ... }
+16.9 impl — bloc d'implémentation
+tessel
+impl Point {
+    fn new(x: f32, y: f32) -> Point {
+        Point { x, y }
+    }
+}
+16.10 self, &self, &mut self
+tessel
+impl Point {
+    fn length(&self) -> f32 { sqrt(self.x**2 + self.y**2) }
+    fn translate(&mut self, dx: f32) { self.x += dx }
+    fn consume(self) -> f32 { self.x + self.y }
+}
+17. RÉSUMÉ EN UN TABLEAU
+Catégorie	Fonctions
+Types	primitifs, Tensor, Vec, Option, Result, HashMap, tuples, arrays
+Ownership	borrow, owned, mut (scope-based, pas de lifetimes)
+Effets	IO, Alloc, Net, FS, Threads, GPU, Async, Random, Panic, Timeout, Fail, custom
+Déclarations	fn, kernel, pipeline, schedule, struct, enum, trait, impl, tile, import, effect
+Expressions	littéraux, opérateurs, indexation, appels, if/match/while/for, sum/fold, tiles, handle, spawn, async, comptime
+Erreurs	3 niveaux (compile-time, Result, panic)
+Parallélisme	kernels purs, schedules CPU/GPU, concurrence structurée, channels
+Pipelines	composition vérifiée, fusion, schedule par étape
+Modules	imports locaux (.tes), packages, stdlib
+Stdlib	io, fs, net, collections, tensor, thread, sync, time, math, string, path, process
+Targets	CPU, GPU (CUDA/Vulkan/Metal), WASM, cross-compile
+Outils	tesselc, tpm, LSP, REPL, fmt, test, bench, doc
+Méta	macros, comptime, attributs, stringify
+Tests	#[test], assert, #[bench]
+Spéciaux	main, panic, fail, unreachable, todo, unsafe, as, where, self
+Voilà toutes les fonctions de Tessel, du plus bas niveau (types, ownership) au plus haut (pipelines, schedules, stdlib), avec la syntaxe exacte pour chacune. C'est la référence complète du langage.
+

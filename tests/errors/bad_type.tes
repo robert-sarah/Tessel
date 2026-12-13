@@ -1,0 +1,5 @@
+// E-TYPE-001: adding a float and a string
+fn bad() -> f64 {
+    let x = 1.0
+    x + "hello"
+}

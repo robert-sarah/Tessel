@@ -1,0 +1,6 @@
+// E-SHAPE-001: matmul with incompatible shapes
+fn bad() -> Tensor<f64, [2, 2]> ! {Alloc} {
+    let a = tensor::zeros::<f64>([3, 4])
+    let b = tensor::zeros::<f64>([7, 5])
+    matmul(a, b)
+}

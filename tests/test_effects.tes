@@ -1,0 +1,82 @@
+// test_effects.tes — effect system, handlers, Result, ?, panic, fail
+effect Log {
+    fn log(msg: String) -> ()
+}
+
+fn risky() -> i32 ! {Fail<String>} {
+    fail("boom")
+}
+
+fn safe() -> i32 ! {} {
+    let x = handle risky() with {
+        Fail => fn(err, resume) {
+            resume(0)
+        }
+    }
+    x
+}
+
+fn divide(a: i32, b: i32) -> Result<i32, String> ! {} {
+    if b == 0 {
+        Err("division by zero")
+    } else {
+        Ok(a / b)
+    }
+}
+
+fn checked_div(a: i32, b: i32) -> Result<i32, String> ! {} {
+    let q = divide(a, b)?
+    Ok(q * 2)
+}
+
+fn logged() -> () ! {IO, Alloc} {
+    handle println("inside handler") with {
+        IO => fn(op, resume) {
+            resume(())
+        }
+    }
+}
+
+fn compute(x: i32) -> i32 ! {Panic} {
+    if x < 0 {
+        panic("negative input")
+    }
+    x * x
+}
+
+#[test]
+fn test_result() {
+    match checked_div(10, 2) {
+        Ok(v) => assert_eq(v, 10),
+        Err(_) => assert(false),
+    }
+    match checked_div(10, 0) {
+        Ok(_) => assert(false),
+        Err(m) => assert_eq(m, "division by zero"),
+    }
+}
+
+#[test]
+fn test_handler() {
+    assert_eq(safe(), 0)
+}
+
+#[test]
+fn test_panic_ok() ! {Panic} {
+    assert_eq(compute(4), 16)
+}
+
+#[test]
+#[should_panic]
+fn test_panic_fires() ! {Panic} {
+    compute(-1)
+}
+
+fn main() ! {IO, Alloc} {
+    logged()
+    match checked_div(9, 3) {
+        Ok(v) => println("ok"),
+        Err(_) => println("err"),
+    }
+    println("effects done")
+}

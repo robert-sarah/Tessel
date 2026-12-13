@@ -1,0 +1,10 @@
+// E-OWN-001: use after move
+fn consume(data: owned Vec<i32>) -> i32 {
+    0
+}
+
+fn bad() -> i32 ! {Alloc} {
+    let v = Vec::new()
+    consume(v)
+    v.len() as i32
+}

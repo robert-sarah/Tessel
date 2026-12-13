@@ -1,0 +1,77 @@
+// test_collections.tes — Vec, HashMap, BTreeMap, sets, strings, fold/sum
+fn vec_demo() -> i32 ! {Alloc} {
+    let mut v = Vec::new()
+    v.push(1)
+    v.push(2)
+    v.push(3)
+    let mut acc = 0
+    for x in v {
+        acc += x
+    }
+    acc
+}
+
+fn map_demo() -> i32 ! {Alloc} {
+    let mut m = HashMap::new()
+    m.insert("a", 1)
+    m.insert("b", 2)
+    let mut acc = 0
+    match m.get("a") {
+        Some(x) => acc += x,
+        None => acc += 0,
+    }
+    match m.get("b") {
+        Some(x) => acc += x,
+        None => acc += 0,
+    }
+    acc
+}
+
+fn string_demo() -> bool ! {Alloc} {
+    let s = String::from("Hello, Tessel")
+    let up = s.to_uppercase()
+    up.contains("TESSEL") && s.len() == 13
+}
+
+fn reductions() -> usize {
+    let n = 10
+    let total = sum(i for i in 0..n)
+    let f = fold(acc + 1 for k in 0..n) init 0
+    total + f
+}
+
+#[test]
+fn test_vec() ! {Alloc} {
+    assert_eq(vec_demo(), 6)
+}
+
+#[test]
+fn test_map() ! {Alloc} {
+    assert_eq(map_demo(), 3)
+}
+
+#[test]
+fn test_strings() ! {Alloc} {
+    assert(string_demo())
+}
+
+#[test]
+fn test_reductions() ! {Alloc} {
+    assert_eq(reductions(), 55)
+}
+
+#[test]
+fn test_btree() ! {Alloc} {
+    let mut m = BTreeMap::new()
+    m.insert(2, "two")
+    m.insert(1, "one")
+    match m.get(1) {
+        Some(v) => assert_eq(v, "one"),
+        None => assert(false),
+    }
+}
+
+fn main() ! {IO, Alloc} {
+    println("collections demo")
+    println("done")
+}

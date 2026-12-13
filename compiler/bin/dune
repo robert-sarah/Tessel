@@ -1,0 +1,4 @@
+(executable
+ (name main)
+ (public_name tesselc)
+ (libraries tessel_lib unix str threads))

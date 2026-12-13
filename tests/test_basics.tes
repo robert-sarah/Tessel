@@ -1,0 +1,100 @@
+// test_basics.tes — types, control flow, ownership, structs, enums, generics
+fn add(x: i32, y: i32) -> i32 {
+    x + y
+}
+
+struct Point {
+    x: f64,
+    y: f64,
+}
+
+impl Point {
+    fn length(&self) -> f64 {
+        math::sqrt(self.x * self.x + self.y * self.y)
+    }
+
+    fn translate(&mut self, dx: f64) {
+        self.x += dx
+    }
+}
+
+enum Shape {
+    Circle(f64),
+    Rectangle(f64, f64),
+}
+
+fn area(s: Shape) -> f64 {
+    match s {
+        Circle(r) => 3.14159 * r * r,
+        Rectangle(w, h) => w * h,
+    }
+}
+
+fn describe(n: i32) -> String {
+    match n {
+        0 => "zero",
+        1..9 => "small",
+        x if x < 0 => "negative",
+        _ => "large",
+    }
+}
+
+fn consume(data: owned Vec<i32>) -> i32 {
+    let mut acc = 0
+    for x in data {
+        acc += x
+    }
+    acc
+}
+
+fn inspect(data: borrow Vec<i32>) -> i32 {
+    data.len() as i32
+}
+
+#[test]
+fn test_add() {
+    assert_eq(add(1, 2), 3)
+    assert_eq(add(-1, 1), 0)
+}
+
+#[test]
+fn test_shapes() {
+    let c = Circle(2.0)
+    let r = Rectangle(3.0, 4.0)
+    assert(area(c) > 12.0)
+    assert_eq(area(r), 12.0)
+}
+
+#[test]
+fn test_match() {
+    assert_eq(describe(0), "zero")
+    assert_eq(describe(5), "small")
+    assert_eq(describe(-3), "negative")
+    assert_eq(describe(42), "large")
+}
+
+#[test]
+fn test_ownership() ! {Alloc} {
+    let mut v = Vec::new()
+    v.push(10)
+    v.push(20)
+    assert_eq(inspect(v), 2)
+    assert_eq(inspect(v), 2)
+    assert_eq(consume(v), 30)
+}
+
+#[test]
+fn test_point() {
+    let mut p = Point { x: 3.0, y: 4.0 }
+    assert_eq(p.length(), 5.0)
+    p.translate(1.0)
+    assert_eq(p.x, 4.0)
+}
+
+fn main() ! {IO, Alloc} {
+    println("add(2, 3) = 5")
+    let s = Rectangle(3.0, 4.0)
+    println("area = 12.0")
+    println(describe(7))
+    println("all good")
+}

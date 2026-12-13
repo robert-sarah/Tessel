@@ -1,0 +1,10 @@
+// E-EFFECT-001: IO inside a pure kernel
+kernel bad(img: Tensor<f64, [N]>) -> Tensor<f64, [N]>
+where N : Nat
+{
+    out[i] = img[i] + 1.0
+}
+
+fn wrapper() ! {} {
+    println("no effect declared")
+}

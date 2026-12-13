@@ -1,0 +1,65 @@
+// test_meta.tes — macros, comptime, attributes, async/await, spawn/scope
+macro assert_positive(x) {
+    if !(x > 0) { panic("expected positive: " + stringify(x)) }
+}
+
+macro min_of(a, b) {
+    if a < b { a } else { b }
+}
+
+comptime fn fib(n: usize) -> usize {
+    if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+}
+
+const FIB_10: usize = comptime fib(10)
+
+fn always_seven() -> i32 {
+    comptime 3 + 4
+}
+
+async fn delayed(x: i32) -> i32 ! {Async} {
+    x * 2
+}
+
+fn use_async() -> i32 ! {Async} {
+    let v = delayed(21).await
+    v
+}
+
+fn parallel_sum() -> i32 ! {Threads, Alloc} {
+    let mut total = 0
+    scope {
+        spawn total += 1
+        spawn total += 2
+        spawn total += 3
+    }
+    total
+}
+
+#[test]
+fn test_macro() ! {Panic, Alloc} {
+    assert_positive(5)
+    assert_eq(min_of(3, 7), 3)
+    assert_eq(min_of(9, 2), 2)
+}
+
+#[test]
+fn test_comptime() {
+    assert_eq(FIB_10, 55)
+    assert_eq(always_seven(), 7)
+}
+
+#[test]
+fn test_async() ! {Async} {
+    assert_eq(use_async(), 42)
+}
+
+#[test]
+fn test_stringify() {
+    assert_eq(stringify(1 + 2), "1 + 2")
+}
+
+fn main() ! {IO, Alloc, Threads} {
+    println("fib(10) computed at comptime")
+    println("macros expanded")
+}

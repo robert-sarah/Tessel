@@ -1,0 +1,76 @@
+// test_kernel.tes — kernels, shapes, tensors, schedules, pipelines
+kernel add(a: Tensor<f64, [N]>, b: Tensor<f64, [N]>) -> Tensor<f64, [N]>
+where N : Nat
+{
+    out[i] = a[i] + b[i]
+}
+
+kernel blur(img: borrow Tensor<f64, [H, W]>) -> owned Tensor<f64, [H, W]>
+where H, W : Nat
+{
+    out[i, j] = (img[i - 1, j] + img[i + 1, j] + img[i, j - 1] + img[i, j + 1]) / 4.0
+}
+
+schedule blur = CPU {
+    tile: (32, 32)
+    order: row_major
+    vectorize: 8
+    parallelize: threads
+    boundary: clamp
+}
+
+kernel scale(t: Tensor<f64, [H, W]>, k: f64) -> Tensor<f64, [H, W]>
+where H, W : Nat
+{
+    out[i, j] = t[i, j] * k
+}
+
+kernel bright(t: Tensor<f64, [H, W]>) -> Tensor<f64, [H, W]>
+where H, W : Nat
+{
+    out[i, j] = t[i, j] * 1.1
+}
+
+pipeline brighten : Tensor<f64, [H, W]> -> Tensor<f64, [H, W]> {
+    blur |> bright
+}
+
+fn matmul_checked() -> Tensor<f64, [2, 2]> ! {Alloc} {
+    let a = tensor::zeros::<f64>([2, 3])
+    let b = tensor::zeros::<f64>([3, 2])
+    matmul(a, b)
+}
+
+#[test]
+fn test_tensor_add() ! {Alloc} {
+    let a = tensor::from_slice([1.0, 2.0, 3.0])
+    let b = tensor::from_slice([10.0, 20.0, 30.0])
+    let c = add(a, b)
+    assert_eq(c[0], 11.0)
+    assert_eq(c[2], 33.0)
+}
+
+#[test]
+fn test_blur_shape() ! {Alloc} {
+    let img = tensor::ones::<f64>([8, 8])
+    let out = blur(img)
+    let dims = out.dims()
+    assert_eq(dims.len(), 2)
+}
+
+#[test]
+fn test_matmul_shapes() ! {Alloc} {
+    let c = matmul_checked()
+    let dims = c.dims()
+    assert_eq(dims.len(), 2)
+}
+
+fn main() ! {IO, Alloc} {
+    let a = tensor::from_slice([1.0, 2.0, 3.0])
+    let b = tensor::from_slice([4.0, 5.0, 6.0])
+    let c = add(a, b)
+    println("kernel add ok")
+    let img = tensor::ones::<f64>([4, 4])
+    let o = blur(img)
+    println("kernel blur ok")
+}

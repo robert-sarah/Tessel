@@ -1,0 +1,3 @@
+(library
+ (name tessel_lib)
+ (libraries unix str threads))

@@ -1,0 +1,12 @@
+// E-SCHED-001: GPU schedule without boundary policy
+kernel k(a: Tensor<f64, [N]>) -> Tensor<f64, [N]>
+where N : Nat
+{
+    out[i] = a[i]
+}
+
+schedule k = GPU {
+    tile: (128, 128)
+    shared: true
+    target: cuda
+}
